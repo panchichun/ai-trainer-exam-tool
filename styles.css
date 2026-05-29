@@ -1,0 +1,392 @@
+:root {
+  --bg: #f5f7fb;
+  --panel: #ffffff;
+  --ink: #1d2433;
+  --muted: #647084;
+  --line: #d9e0eb;
+  --blue: #246bfe;
+  --blue-soft: #e9f0ff;
+  --green: #17854d;
+  --green-soft: #e8f7ef;
+  --red: #bd2c2c;
+  --red-soft: #fff0f0;
+  --amber: #946300;
+  --amber-soft: #fff6df;
+  --shadow: 0 14px 40px rgba(33, 47, 77, 0.10);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: #fbfcff;
+  padding: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  color: #fff;
+  background: #202c46;
+  font-weight: 800;
+}
+
+.brand h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.brand p,
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.search-box {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 22px;
+}
+
+.search-box input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 11px 12px;
+  color: var(--ink);
+  background: #fff;
+  outline: none;
+}
+
+.search-box input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+
+.filter-block {
+  margin-bottom: 24px;
+}
+
+.filter-title {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.category-list {
+  display: grid;
+  gap: 8px;
+}
+
+.category-btn,
+.state-btn {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.category-btn {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.category-btn.active,
+.state-btn.active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: #113f9f;
+  font-weight: 700;
+}
+
+.state-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.state-btn {
+  text-align: center;
+}
+
+.stats {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+.main {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 28px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.toolbar h2 {
+  margin: 4px 0 0;
+  font-size: 26px;
+}
+
+.actions,
+.mark-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.icon-btn,
+.primary-btn,
+.mark-actions button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  padding: 10px 14px;
+}
+
+.primary-btn {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+
+.question-card,
+.learn-panel,
+.explain-card,
+.note-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.question-card {
+  padding: 24px;
+}
+
+.card-head,
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: #113f9f;
+  background: var(--blue-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pill.muted {
+  color: var(--muted);
+  background: #eef2f7;
+}
+
+.question-card h3 {
+  margin: 18px 0 20px;
+  font-size: 24px;
+  line-height: 1.55;
+}
+
+.source-notice {
+  margin-top: 14px;
+  border: 1px solid #f0d38a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--amber);
+  background: var(--amber-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.option-list,
+.option-explain-list {
+  display: grid;
+  gap: 10px;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 13px;
+  background: #fff;
+}
+
+.option-key {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #31405a;
+  background: #eef2f7;
+  font-weight: 800;
+}
+
+.option.correct {
+  border-color: #88caa8;
+  background: var(--green-soft);
+}
+
+.option.correct .option-key {
+  color: #fff;
+  background: var(--green);
+}
+
+.learning-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.learn-panel,
+.explain-card,
+.note-card {
+  padding: 18px;
+}
+
+.learn-panel h4,
+.explain-card h4,
+.note-card h4 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.learn-panel p,
+.note-card p {
+  margin: 0;
+  color: #344158;
+  line-height: 1.75;
+}
+
+.explain-card {
+  margin-bottom: 16px;
+}
+
+.answer-line {
+  margin: 14px 0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: var(--green);
+  background: var(--green-soft);
+  font-weight: 700;
+}
+
+.explain-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 13px 14px;
+  line-height: 1.7;
+  background: #fff;
+}
+
+.explain-item strong {
+  color: var(--ink);
+}
+
+.explain-item.is-correct {
+  border-color: #88caa8;
+  background: var(--green-soft);
+}
+
+.hidden {
+  display: none;
+}
+
+.empty {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 24px;
+  color: var(--muted);
+  background: #fff;
+}
+
+@media (max-width: 920px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+  }
+
+  .learning-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar,
+  .card-head,
+  .section-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
