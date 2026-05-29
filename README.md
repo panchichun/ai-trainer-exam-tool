@@ -20,3 +20,5 @@
 - `styles.css`：页面样式。
 - `build_questions.py`：重新从原始附件生成 `questions.js` 的脚本。
 - `refined-explanations.js`：逐批精修解析内容。第一批已覆盖深度学习与神经网络、TensorFlow/Keras、目标检测相关高频题。
+
+- GitHub Pages deploy trigger.
