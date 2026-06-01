@@ -270,13 +270,33 @@ button {
 
 .option {
   display: grid;
-  grid-template-columns: 34px 1fr;
+  grid-template-columns: 34px 1fr auto;
   gap: 12px;
   align-items: start;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 13px;
   background: #fff;
+  color: var(--ink);
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.option:hover {
+  border-color: #9cb5df;
+  background: #f8fbff;
+}
+
+.option:focus-visible {
+  outline: 3px solid var(--blue-soft);
+  border-color: var(--blue);
+}
+
+.option.selected {
+  border-color: var(--blue);
+  background: var(--blue-soft);
 }
 
 .option-key {
@@ -298,6 +318,41 @@ button {
 .option.correct .option-key {
   color: #fff;
   background: var(--green);
+}
+
+.option.wrong {
+  border-color: #e09a9a;
+  background: var(--red-soft);
+}
+
+.option.wrong .option-key {
+  color: #fff;
+  background: var(--red);
+}
+
+.option-value {
+  line-height: 1.6;
+}
+
+.option-badge {
+  align-self: center;
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #31405a;
+  background: #eef2f7;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.option.correct .option-badge {
+  color: var(--green);
+  background: #d8f0e4;
+}
+
+.option.wrong .option-badge {
+  color: var(--red);
+  background: #ffe0e0;
 }
 
 .learning-grid {
@@ -340,6 +395,11 @@ button {
   font-weight: 700;
 }
 
+.answer-line.wrong {
+  color: var(--red);
+  background: var(--red-soft);
+}
+
 .explain-item {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -355,6 +415,11 @@ button {
 .explain-item.is-correct {
   border-color: #88caa8;
   background: var(--green-soft);
+}
+
+.explain-item.is-wrong {
+  border-color: #e09a9a;
+  background: var(--red-soft);
 }
 
 .hidden {
@@ -388,5 +453,14 @@ button {
   .section-head {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .option {
+    grid-template-columns: 34px 1fr;
+  }
+
+  .option-badge {
+    grid-column: 2;
+    justify-self: start;
   }
 }

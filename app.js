@@ -140,6 +140,7 @@ let searchText = "";
 let currentIndex = 0;
 let showAnswer = false;
 let marks = JSON.parse(localStorage.getItem("aiTrainerQuestionMarks") || "{}");
+let answers = JSON.parse(localStorage.getItem("aiTrainerQuestionAnswers") || "{}");
 
 const el = {
   searchInput: document.querySelector("#searchInput"),
@@ -299,10 +300,16 @@ function renderStats(list) {
     acc[value] = (acc[value] || 0) + 1;
     return acc;
   }, {});
+  const answered = questions.filter((item) => answers[item.id]).length;
+  const correct = questions.filter((item) => answers[item.id] === item.answer).length;
+  const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
   el.statsPanel.innerHTML = `
     <div>题库总数：${questions.length}</div>
     <div>已精修解析：${Object.keys(refinedExplanations).length}</div>
     <div>当前筛选：${list.length}</div>
+    <div>已作答：${answered}</div>
+    <div>答对：${correct}</div>
+    <div>正确率：${accuracy}%</div>
     <div>模糊题：${markCounts.uncertain || 0}</div>
     <div>错题：${markCounts.wrong || 0}</div>
     <div>已掌握：${markCounts.mastered || 0}</div>
@@ -342,6 +349,9 @@ function renderQuestion() {
   const concepts = findConcepts(item);
   const concept = getPrimaryConcept(item);
   const mark = marks[item.id];
+  const selectedAnswer = answers[item.id] || "";
+  const answered = Boolean(selectedAnswer);
+  const isCorrectAnswer = selectedAnswer === item.answer;
   const answerOption = item.options.find((opt) => opt.key === item.answer);
 
   el.questionIndex.textContent = `第 ${currentIndex + 1} / ${list.length} 题`;
@@ -350,12 +360,18 @@ function renderQuestion() {
   el.questionText.textContent = normalize(item.question);
 
   el.optionList.innerHTML = item.options.map((opt) => {
-    const visible = showAnswer && opt.key === item.answer ? " correct" : "";
+    const stateClass = [
+      answered && opt.key === selectedAnswer ? "selected" : "",
+      answered && opt.key === item.answer ? "correct" : "",
+      answered && opt.key === selectedAnswer && opt.key !== item.answer ? "wrong" : "",
+    ].filter(Boolean).join(" ");
     return `
-      <div class="option${visible}">
+      <button class="option ${stateClass}" type="button" data-answer="${opt.key}" aria-pressed="${opt.key === selectedAnswer}">
         <div class="option-key">${opt.key}</div>
-        <div>${normalize(opt.value)}</div>
-      </div>
+        <div class="option-value">${normalize(opt.value)}</div>
+        ${answered && opt.key === selectedAnswer ? `<div class="option-badge">${opt.key === item.answer ? "答对" : "已选"}</div>` : ""}
+        ${answered && opt.key === item.answer && opt.key !== selectedAnswer ? `<div class="option-badge">正确</div>` : ""}
+      </button>
     `;
   }).join("");
 
@@ -363,16 +379,22 @@ function renderQuestion() {
   el.clueText.textContent = refined?.clue || concept.clue;
   el.exampleText.textContent = refined?.example || concept.example;
 
-  el.answerLine.textContent = `正确答案：${item.answer}${answerOption ? `，${answerOption.value}` : ""}${refined ? "。本题已精修解析" : ""}${mark ? `。当前标记：${markName(mark)}` : ""}`;
-  el.answerLine.classList.toggle("hidden", !showAnswer);
-  el.toggleAnswerBtn.textContent = showAnswer ? "隐藏答案" : "显示答案";
+  const answerPrefix = answered
+    ? (isCorrectAnswer ? "回答正确" : `回答错误，你选了 ${selectedAnswer}`)
+    : "尚未作答";
+  el.answerLine.textContent = `${answerPrefix}。正确答案：${item.answer}${answerOption ? `，${answerOption.value}` : ""}${refined ? "。本题已精修解析" : ""}${mark ? `。当前标记：${markName(mark)}` : ""}`;
+  el.answerLine.classList.toggle("hidden", !(answered || showAnswer));
+  el.answerLine.classList.toggle("wrong", answered && !isCorrectAnswer);
+  el.toggleAnswerBtn.textContent = showAnswer || answered ? "隐藏解析" : "查看解析";
 
   el.optionExplainList.innerHTML = item.options.map((opt) => {
     const isCorrect = opt.key === item.answer;
+    const isSelected = opt.key === selectedAnswer;
+    const shouldExplain = showAnswer || answered;
     return `
-      <div class="explain-item ${showAnswer && isCorrect ? "is-correct" : ""}">
+      <div class="explain-item ${shouldExplain && isCorrect ? "is-correct" : ""} ${shouldExplain && isSelected && !isCorrect ? "is-wrong" : ""}">
         <strong>${opt.key}. ${normalize(opt.value)}</strong><br>
-        ${showAnswer ? explainOption(item, opt, concept) : "先自己判断，再点击“显示答案”查看解释。"}
+        ${shouldExplain ? explainOption(item, opt, concept) : "先点击上方选项作答，或点击“查看解析”直接学习。"}
       </div>
     `;
   }).join("");
@@ -396,6 +418,26 @@ function markName(mark) {
 
 function saveMarks() {
   localStorage.setItem("aiTrainerQuestionMarks", JSON.stringify(marks));
+}
+
+function saveAnswers() {
+  localStorage.setItem("aiTrainerQuestionAnswers", JSON.stringify(answers));
+}
+
+function answerCurrentQuestion(answerKey) {
+  const list = filteredQuestions();
+  const item = list[currentIndex];
+  if (!item) return;
+  answers[item.id] = answerKey;
+  showAnswer = true;
+  saveAnswers();
+
+  if (answerKey !== item.answer && !marks[item.id]) {
+    marks[item.id] = "wrong";
+    saveMarks();
+  }
+
+  renderQuestion();
 }
 
 function moveQuestion(step) {
@@ -434,6 +476,18 @@ document.querySelectorAll("[data-state-filter]").forEach((button) => {
 });
 
 document.querySelector(".mark-actions").addEventListener("click", (event) => {
+  const answerAction = event.target.closest("[data-answer-action]");
+  if (answerAction?.dataset.answerAction === "reset") {
+    const list = filteredQuestions();
+    const item = list[currentIndex];
+    if (!item) return;
+    delete answers[item.id];
+    showAnswer = false;
+    saveAnswers();
+    renderQuestion();
+    return;
+  }
+
   const button = event.target.closest("[data-mark]");
   if (!button) return;
   const list = filteredQuestions();
@@ -449,6 +503,12 @@ document.querySelector(".mark-actions").addEventListener("click", (event) => {
   renderQuestion();
 });
 
+el.optionList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-answer]");
+  if (!button) return;
+  answerCurrentQuestion(button.dataset.answer);
+});
+
 el.prevBtn.addEventListener("click", () => moveQuestion(-1));
 el.nextBtn.addEventListener("click", () => moveQuestion(1));
 el.toggleAnswerBtn.addEventListener("click", () => {
@@ -460,6 +520,7 @@ document.addEventListener("keydown", (event) => {
   if (event.target.matches("input")) return;
   if (event.key === "ArrowLeft") moveQuestion(-1);
   if (event.key === "ArrowRight") moveQuestion(1);
+  if (/^[a-d]$/i.test(event.key)) answerCurrentQuestion(event.key.toUpperCase());
   if (event.key === " ") {
     event.preventDefault();
     showAnswer = !showAnswer;
