@@ -242,20 +242,31 @@ function getQuestionIntent(question) {
   return "理解题：它考察你是否知道题干关键词的含义。";
 }
 
+function isExclusionQuestion(question) {
+  return ["不属于", "不包括", "不包含", "不正确", "错误"].some((word) => question.includes(word));
+}
+
 function explainOption(item, option, concept) {
   const refined = refinedExplanations[item.id];
   if (refined?.options?.[option.key]) return refined.options[option.key];
 
   const isCorrect = option.key === item.answer;
+  const exclusion = isExclusionQuestion(item.question);
   const optionConcept = glossary.find(([term]) => option.value.toLowerCase().includes(term.toLowerCase()));
   const optionInfo = optionConcept
     ? `${optionConcept[0]}：${optionConcept[1]}`
-    : `${option.value}：需要结合题干判断它是否属于“${concept.term}”相关范围。`;
+    : `${option.value}：这是一个需要和题干范围进行归类对比的概念。`;
 
   if (item.options.length === 2 && ["正确", "错误"].includes(option.value)) {
     return isCorrect
       ? `正确选项。题干这句话与“${concept.term}”的常见定义或作用一致。`
       : `不选。它和题干事实相反，判断时要抓住“${concept.term}”的核心含义。`;
+  }
+
+  if (exclusion) {
+    return isCorrect
+      ? `正确。题干问的是“不包含/不属于”的排除项。${optionInfo} 它不在题干所问的“${concept.term}”范围内，所以应该选它。`
+      : `不选。题干问的是“不包含/不属于”的排除项。${optionInfo} 它仍然属于或接近题干所问的“${concept.term}”范围，所以不能选。`;
   }
 
   if (isCorrect) {
