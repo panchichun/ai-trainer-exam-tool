@@ -141,6 +141,7 @@ let currentIndex = 0;
 let showAnswer = false;
 let marks = JSON.parse(localStorage.getItem("aiTrainerQuestionMarks") || "{}");
 let answers = JSON.parse(localStorage.getItem("aiTrainerQuestionAnswers") || "{}");
+let aiExplanations = JSON.parse(localStorage.getItem("aiTrainerAIExplanationsV1") || "{}");
 
 const el = {
   searchInput: document.querySelector("#searchInput"),
@@ -160,6 +161,12 @@ const el = {
   termsList: document.querySelector("#termsList"),
   notePanel: document.querySelector("#notePanel"),
   noteText: document.querySelector("#noteText"),
+  aiPanel: document.querySelector("#aiPanel"),
+  aiStatus: document.querySelector("#aiStatus"),
+  aiResult: document.querySelector("#aiResult"),
+  aiExplainBtn: document.querySelector("#aiExplainBtn"),
+  refreshAiBtn: document.querySelector("#refreshAiBtn"),
+  clearAiKeyBtn: document.querySelector("#clearAiKeyBtn"),
   prevBtn: document.querySelector("#prevBtn"),
   nextBtn: document.querySelector("#nextBtn"),
   toggleAnswerBtn: document.querySelector("#toggleAnswerBtn"),
@@ -343,6 +350,9 @@ function renderEmpty() {
   el.termsPanel.classList.add("hidden");
   el.termsList.innerHTML = "";
   el.notePanel.classList.add("hidden");
+  el.aiPanel.classList.add("hidden");
+  el.aiStatus.textContent = "";
+  el.aiResult.innerHTML = "";
 }
 
 function renderQuestion() {
@@ -434,6 +444,8 @@ function renderQuestion() {
   } else {
     el.notePanel.classList.add("hidden");
   }
+
+  renderAIExplanation(item);
 }
 
 function markName(mark) {
@@ -450,6 +462,238 @@ function saveMarks() {
 
 function saveAnswers() {
   localStorage.setItem("aiTrainerQuestionAnswers", JSON.stringify(answers));
+}
+
+function getAIStorageKey(item) {
+  return `q_${item.id}`;
+}
+
+function getOpenAIModel() {
+  return window.OPENAI_MODEL || localStorage.getItem("aiTrainerOpenAIModel") || "gpt-4.1-mini";
+}
+
+function getOpenAIKey() {
+  const configured = window.OPENAI_API_KEY || localStorage.getItem("aiTrainerOpenAIKey") || "";
+  if (configured && configured !== "PASTE_YOUR_OPENAI_API_KEY_HERE") return configured;
+
+  const key = window.prompt("请输入 OpenAI API Key。它只会保存在当前浏览器本地，不会写入仓库。");
+  if (!key) return "";
+  localStorage.setItem("aiTrainerOpenAIKey", key.trim());
+  return key.trim();
+}
+
+function saveAIExplanations() {
+  localStorage.setItem("aiTrainerAIExplanationsV1", JSON.stringify(aiExplanations));
+}
+
+function renderAIExplanation(item) {
+  const explanation = aiExplanations[getAIStorageKey(item)];
+  if (!explanation) {
+    el.aiPanel.classList.add("hidden");
+    el.aiStatus.textContent = "";
+    el.aiResult.innerHTML = "";
+    return;
+  }
+
+  el.aiPanel.classList.remove("hidden");
+  el.aiStatus.textContent = "已缓存。本题不会重复调用 API，除非点击“重新生成”。";
+  el.aiResult.innerHTML = `
+    <div class="ai-section">
+      <h5>这题是什么意思</h5>
+      <p>${escapeHTML(explanation.questionMeaning)}</p>
+    </div>
+    <div class="ai-section">
+      <h5>为什么考这个</h5>
+      <p>${escapeHTML(explanation.whyTested)}</p>
+    </div>
+    ${renderAITerms(explanation.terms)}
+    <div class="ai-section">
+      <h5>选项逐项解释</h5>
+      <div class="ai-options">
+        ${(explanation.optionExplanations || []).map((opt) => `
+          <div class="ai-option ${opt.isCorrect ? "is-correct" : ""}">
+            <strong>${escapeHTML(opt.key)}. ${escapeHTML(opt.label || "")}</strong>
+            <p>${escapeHTML(opt.explanation)}</p>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+    <div class="ai-section">
+      <h5>记忆口诀</h5>
+      <p>${escapeHTML(explanation.memoryTip)}</p>
+    </div>
+    <div class="ai-section">
+      <h5>同类题陷阱</h5>
+      <p>${escapeHTML(explanation.similarTrap)}</p>
+    </div>
+    ${explanation.riskNote ? `<div class="ai-section warning"><h5>注意</h5><p>${escapeHTML(explanation.riskNote)}</p></div>` : ""}
+  `;
+}
+
+function renderAITerms(terms) {
+  if (!Array.isArray(terms) || !terms.length) return "";
+  return `
+    <div class="ai-section">
+      <h5>专业名词解释</h5>
+      <div class="terms-list">
+        ${terms.map((term) => `
+          <div class="term-item">
+            <strong>${escapeHTML(term.name)}</strong>
+            <span>${escapeHTML(term.explanation)}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function buildAIPromptPayload(item) {
+  return {
+    question: normalize(item.question),
+    options: item.options.map((opt) => ({ key: opt.key, value: normalize(opt.value) })),
+    answer: item.answer,
+    originalAnalysis: normalize(item.analysis || item.note || ""),
+    category: classify(item).name,
+  };
+}
+
+function aiExplanationSchema() {
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: ["questionMeaning", "whyTested", "terms", "optionExplanations", "memoryTip", "similarTrap", "riskNote"],
+    properties: {
+      questionMeaning: { type: "string" },
+      whyTested: { type: "string" },
+      terms: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "explanation"],
+          properties: {
+            name: { type: "string" },
+            explanation: { type: "string" },
+          },
+        },
+      },
+      optionExplanations: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["key", "label", "isCorrect", "explanation"],
+          properties: {
+            key: { type: "string" },
+            label: { type: "string" },
+            isCorrect: { type: "boolean" },
+            explanation: { type: "string" },
+          },
+        },
+      },
+      memoryTip: { type: "string" },
+      similarTrap: { type: "string" },
+      riskNote: { type: "string" },
+    },
+  };
+}
+
+function extractOutputText(data) {
+  if (data.output_text) return data.output_text;
+  const parts = [];
+  for (const item of data.output || []) {
+    for (const content of item.content || []) {
+      if (content.type === "output_text" && content.text) parts.push(content.text);
+      if (content.type === "text" && content.text) parts.push(content.text);
+    }
+  }
+  return parts.join("\n");
+}
+
+async function generateAIExplanation({ force = false } = {}) {
+  const list = filteredQuestions();
+  const item = list[currentIndex];
+  if (!item) return;
+
+  const storageKey = getAIStorageKey(item);
+  if (!force && aiExplanations[storageKey]) {
+    renderAIExplanation(item);
+    return;
+  }
+
+  const apiKey = getOpenAIKey();
+  if (!apiKey) return;
+
+  el.aiPanel.classList.remove("hidden");
+  el.aiStatus.textContent = "正在调用 AI 生成深度解析...";
+  el.aiResult.innerHTML = "";
+  el.aiExplainBtn.disabled = true;
+  el.refreshAiBtn.disabled = true;
+
+  try {
+    const payload = buildAIPromptPayload(item);
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: getOpenAIModel(),
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: "你是人工智能训练师考试辅导老师。必须用中文解释。以题库给定答案为准。输出必须是严格 JSON，不要 Markdown。解释对象是零基础学习者：每个专业名词都要解释，每个选项都要说明为什么选或不选，特别是“不属于/不包含/错误”类题要按排除题逻辑说明。若题库答案可能有争议，在 riskNote 里提醒，但仍先解释题库答案为什么成立。",
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [{ type: "input_text", text: JSON.stringify(payload) }],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "quiz_explanation",
+            strict: true,
+            schema: aiExplanationSchema(),
+          },
+        },
+        temperature: 0.2,
+        max_output_tokens: 2200,
+      }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error?.message || `OpenAI API 请求失败：${response.status}`);
+    }
+
+    const outputText = extractOutputText(data);
+    const explanation = JSON.parse(outputText);
+    aiExplanations[storageKey] = explanation;
+    saveAIExplanations();
+    renderAIExplanation(item);
+  } catch (error) {
+    el.aiStatus.textContent = `生成失败：${error.message}`;
+    el.aiResult.innerHTML = `<div class="empty">如果是模型不可用，请在 openai-local-config.js 里修改 window.OPENAI_MODEL；如果是网络或 Key 问题，请检查本地网络和 API Key。</div>`;
+  } finally {
+    el.aiExplainBtn.disabled = false;
+    el.refreshAiBtn.disabled = false;
+  }
 }
 
 function answerCurrentQuestion(answerKey) {
@@ -539,6 +783,12 @@ el.optionList.addEventListener("click", (event) => {
 
 el.prevBtn.addEventListener("click", () => moveQuestion(-1));
 el.nextBtn.addEventListener("click", () => moveQuestion(1));
+el.aiExplainBtn.addEventListener("click", () => generateAIExplanation());
+el.refreshAiBtn.addEventListener("click", () => generateAIExplanation({ force: true }));
+el.clearAiKeyBtn.addEventListener("click", () => {
+  localStorage.removeItem("aiTrainerOpenAIKey");
+  el.aiStatus.textContent = "已清除浏览器本地保存的 API Key。下次生成时会重新询问。";
+});
 el.toggleAnswerBtn.addEventListener("click", () => {
   showAnswer = !showAnswer;
   renderQuestion();

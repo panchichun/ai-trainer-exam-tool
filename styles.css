@@ -192,6 +192,7 @@ button {
 
 .icon-btn,
 .primary-btn,
+.ai-btn,
 .mark-actions button {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -206,11 +207,25 @@ button {
   color: #fff;
 }
 
+.ai-btn {
+  border-color: #7c4dff;
+  background: #f1edff;
+  color: #4a2da6;
+  font-weight: 700;
+}
+
+.ai-btn:disabled,
+.mark-actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .question-card,
 .learn-panel,
 .explain-card,
 .note-card,
-.terms-card {
+.terms-card,
+.ai-card {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
@@ -366,14 +381,16 @@ button {
 .learn-panel,
 .explain-card,
 .note-card,
-.terms-card {
+.terms-card,
+.ai-card {
   padding: 18px;
 }
 
 .learn-panel h4,
 .explain-card h4,
 .note-card h4,
-.terms-card h4 {
+.terms-card h4,
+.ai-card h4 {
   margin: 0 0 10px;
   font-size: 16px;
 }
@@ -415,6 +432,66 @@ button {
 
 .explain-card {
   margin-bottom: 16px;
+}
+
+.ai-card {
+  margin-bottom: 16px;
+}
+
+.ai-status {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 14px;
+}
+
+.ai-result {
+  display: grid;
+  gap: 12px;
+}
+
+.ai-section {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  background: #fbfcff;
+}
+
+.ai-section h5 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.ai-section p {
+  margin: 0;
+  color: #344158;
+  line-height: 1.75;
+}
+
+.ai-section.warning {
+  border-color: #f0d38a;
+  background: var(--amber-soft);
+}
+
+.ai-options {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-option {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+}
+
+.ai-option.is-correct {
+  border-color: #88caa8;
+  background: var(--green-soft);
+}
+
+.ai-option strong {
+  display: block;
+  margin-bottom: 5px;
 }
 
 .answer-line {

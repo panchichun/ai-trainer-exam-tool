@@ -52,6 +52,7 @@
         <div class="actions">
           <button id="prevBtn" class="icon-btn" title="上一题">上一题</button>
           <button id="nextBtn" class="icon-btn" title="下一题">下一题</button>
+          <button id="aiExplainBtn" class="ai-btn" title="调用大模型生成深度解析">AI 深度解析</button>
           <button id="toggleAnswerBtn" class="primary-btn">显示答案</button>
         </div>
       </section>
@@ -105,11 +106,24 @@
         <h4>原题解析</h4>
         <p id="noteText"></p>
       </section>
+
+      <section id="aiPanel" class="ai-card hidden">
+        <div class="section-head">
+          <h4>AI 深度解析</h4>
+          <div class="mark-actions">
+            <button id="refreshAiBtn" type="button">重新生成</button>
+            <button id="clearAiKeyBtn" type="button">清除 Key</button>
+          </div>
+        </div>
+        <div id="aiStatus" class="ai-status"></div>
+        <div id="aiResult" class="ai-result"></div>
+      </section>
     </main>
   </div>
 
   <script src="questions.js"></script>
   <script src="refined-explanations.js"></script>
+  <script src="openai-local-config.js"></script>
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {

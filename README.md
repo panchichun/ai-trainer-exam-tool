@@ -21,4 +21,32 @@
 - `build_questions.py`：重新从原始附件生成 `questions.js` 的脚本。
 - `refined-explanations.js`：逐批精修解析内容。第一批已覆盖深度学习与神经网络、TensorFlow/Keras、目标检测相关高频题。
 
+## AI 深度解析
+
+页面支持点击 `AI 深度解析` 调用 OpenAI 兼容接口，生成当前题目的结构化解析。
+
+默认配置面向百度千帆 CodePlan：
+
+```js
+window.AI_PROVIDER = "baidu-codeplan";
+window.AI_BASE_URL = "https://qianfan.baidubce.com/v2/coding";
+window.AI_MODEL = "qianfan-code-latest";
+```
+
+为了避免 API Key 被提交到仓库，推荐两种方式：
+
+1. 第一次点击 `AI 深度解析` 时，在弹窗里粘贴百度 CodePlan API Key。Key 只会保存在当前浏览器本地。
+2. 本地复制 `ai-local-config.example.js` 为 `ai-local-config.js`，把 Key 填进去。`ai-local-config.js` 已被 `.gitignore` 忽略，不会提交。
+
+示例：
+
+```js
+window.AI_PROVIDER = "baidu-codeplan";
+window.AI_BASE_URL = "https://qianfan.baidubce.com/v2/coding";
+window.AI_API_KEY = "你的百度 CodePlan Key";
+window.AI_MODEL = "qianfan-code-latest";
+```
+
+## 部署备注
+
 - GitHub Pages deploy trigger.
