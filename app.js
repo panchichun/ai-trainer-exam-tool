@@ -481,6 +481,11 @@ function getAIBaseURL() {
   return configured.replace(/\/+$/, "") || "https://qianfan.baidubce.com/v2/coding";
 }
 
+function getAIProxyURL() {
+  const configured = window.AI_PROXY_URL || localStorage.getItem("aiTrainerAIProxyURL") || "";
+  return configured.replace(/\/+$/, "");
+}
+
 function getAIKey() {
   const provider = getAIProvider();
   const configured =
@@ -659,8 +664,9 @@ async function generateAIExplanation({ force = false } = {}) {
     return;
   }
 
-  const apiKey = getAIKey();
-  if (!apiKey) return;
+  const proxyURL = getAIProxyURL();
+  const apiKey = proxyURL ? "" : getAIKey();
+  if (!proxyURL && !apiKey) return;
 
   el.aiPanel.classList.remove("hidden");
   el.aiStatus.textContent = `正在调用 ${getAIProvider()} / ${getAIModel()} 生成深度解析...`;
@@ -671,27 +677,28 @@ async function generateAIExplanation({ force = false } = {}) {
   try {
     const payload = buildAIPromptPayload(item);
     const systemPrompt = "你是人工智能训练师考试辅导老师。必须用中文解释。以题库给定答案为准。输出必须是严格 JSON，不要 Markdown。解释对象是零基础学习者：每个专业名词都要解释，每个选项都要说明为什么选或不选，特别是“不属于/不包含/错误”类题要按排除题逻辑说明。若题库答案可能有争议，在 riskNote 里提醒，但仍先解释题库答案为什么成立。JSON 字段必须包含：questionMeaning, whyTested, terms, optionExplanations, memoryTip, similarTrap, riskNote。terms 为 {name, explanation} 数组；optionExplanations 为 {key, label, isCorrect, explanation} 数组。";
-    const response = await fetch(`${getAIBaseURL()}/chat/completions`, {
+    const requestBody = {
+      model: getAIModel(),
+      messages: [
+        {
+          role: "system",
+          content: systemPrompt,
+        },
+        {
+          role: "user",
+          content: JSON.stringify(payload),
+        },
+      ],
+      temperature: 0.2,
+      max_tokens: 2200,
+    };
+    const response = await fetch(proxyURL || `${getAIBaseURL()}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        ...(proxyURL ? {} : { Authorization: `Bearer ${apiKey}` }),
       },
-      body: JSON.stringify({
-        model: getAIModel(),
-        messages: [
-          {
-            role: "system",
-            content: systemPrompt,
-          },
-          {
-            role: "user",
-            content: JSON.stringify(payload),
-          },
-        ],
-        temperature: 0.2,
-        max_tokens: 2200,
-      }),
+      body: JSON.stringify(proxyURL ? { provider: getAIProvider(), baseURL: getAIBaseURL(), ...requestBody } : requestBody),
     });
 
     const data = await response.json();
@@ -706,7 +713,12 @@ async function generateAIExplanation({ force = false } = {}) {
     renderAIExplanation(item);
   } catch (error) {
     el.aiStatus.textContent = `生成失败：${error.message}`;
-    el.aiResult.innerHTML = `<div class="empty">如果是模型不可用，请在 ai-local-config.js 里修改 window.AI_MODEL；如果是网络、CORS 或 Key 问题，请检查百度 CodePlan API Key、Base URL 和浏览器控制台。</div>`;
+    const isFetchFailure = /Failed to fetch|NetworkError|Load failed/i.test(error.message);
+    el.aiResult.innerHTML = `<div class="empty">${
+      isFetchFailure
+        ? "浏览器没有成功发出请求，通常是百度接口不允许前端跨域调用。请配置 window.AI_PROXY_URL 使用 Cloudflare Worker 代理。"
+        : "如果是模型不可用，请在 ai-local-config.js 里修改 window.AI_MODEL；如果是 Key 问题，请检查百度 CodePlan API Key。"
+    }</div>`;
   } finally {
     el.aiExplainBtn.disabled = false;
     el.refreshAiBtn.disabled = false;
