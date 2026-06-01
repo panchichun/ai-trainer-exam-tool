@@ -468,17 +468,38 @@ function getAIStorageKey(item) {
   return `q_${item.id}`;
 }
 
-function getOpenAIModel() {
-  return window.OPENAI_MODEL || localStorage.getItem("aiTrainerOpenAIModel") || "gpt-4.1-mini";
+function getAIProvider() {
+  return window.AI_PROVIDER || localStorage.getItem("aiTrainerAIProvider") || "baidu-codeplan";
 }
 
-function getOpenAIKey() {
-  const configured = window.OPENAI_API_KEY || localStorage.getItem("aiTrainerOpenAIKey") || "";
-  if (configured && configured !== "PASTE_YOUR_OPENAI_API_KEY_HERE") return configured;
+function getAIModel() {
+  return window.AI_MODEL || window.OPENAI_MODEL || localStorage.getItem("aiTrainerAIModel") || "qianfan-code-latest";
+}
 
-  const key = window.prompt("请输入 OpenAI API Key。它只会保存在当前浏览器本地，不会写入仓库。");
+function getAIBaseURL() {
+  const configured = window.AI_BASE_URL || localStorage.getItem("aiTrainerAIBaseURL") || "";
+  return configured.replace(/\/+$/, "") || "https://qianfan.baidubce.com/v2/coding";
+}
+
+function getAIKey() {
+  const provider = getAIProvider();
+  const configured =
+    window.AI_API_KEY ||
+    (provider === "baidu-codeplan" ? window.BAIDU_CODEPLAN_API_KEY : window.OPENAI_API_KEY) ||
+    localStorage.getItem("aiTrainerAIKey") ||
+    (provider === "openai" ? localStorage.getItem("aiTrainerOpenAIKey") : "") ||
+    "";
+  if (
+    configured &&
+    configured !== "PASTE_YOUR_OPENAI_API_KEY_HERE" &&
+    configured !== "PASTE_YOUR_BAIDU_CODEPLAN_API_KEY_HERE"
+  ) {
+    return configured;
+  }
+
+  const key = window.prompt("请输入百度 CodePlan API Key。它只会保存在当前浏览器本地，不会写入仓库。");
   if (!key) return "";
-  localStorage.setItem("aiTrainerOpenAIKey", key.trim());
+  localStorage.setItem("aiTrainerAIKey", key.trim());
   return key.trim();
 }
 
@@ -608,6 +629,7 @@ function aiExplanationSchema() {
 }
 
 function extractOutputText(data) {
+  if (data.choices?.[0]?.message?.content) return data.choices[0].message.content;
   if (data.output_text) return data.output_text;
   const parts = [];
   for (const item of data.output || []) {
@@ -617,6 +639,13 @@ function extractOutputText(data) {
     }
   }
   return parts.join("\n");
+}
+
+function parseAIJSON(text) {
+  const trimmed = String(text || "").trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const jsonText = fenced ? fenced[1].trim() : trimmed;
+  return JSON.parse(jsonText);
 }
 
 async function generateAIExplanation({ force = false } = {}) {
@@ -630,66 +659,54 @@ async function generateAIExplanation({ force = false } = {}) {
     return;
   }
 
-  const apiKey = getOpenAIKey();
+  const apiKey = getAIKey();
   if (!apiKey) return;
 
   el.aiPanel.classList.remove("hidden");
-  el.aiStatus.textContent = "正在调用 AI 生成深度解析...";
+  el.aiStatus.textContent = `正在调用 ${getAIProvider()} / ${getAIModel()} 生成深度解析...`;
   el.aiResult.innerHTML = "";
   el.aiExplainBtn.disabled = true;
   el.refreshAiBtn.disabled = true;
 
   try {
     const payload = buildAIPromptPayload(item);
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const systemPrompt = "你是人工智能训练师考试辅导老师。必须用中文解释。以题库给定答案为准。输出必须是严格 JSON，不要 Markdown。解释对象是零基础学习者：每个专业名词都要解释，每个选项都要说明为什么选或不选，特别是“不属于/不包含/错误”类题要按排除题逻辑说明。若题库答案可能有争议，在 riskNote 里提醒，但仍先解释题库答案为什么成立。JSON 字段必须包含：questionMeaning, whyTested, terms, optionExplanations, memoryTip, similarTrap, riskNote。terms 为 {name, explanation} 数组；optionExplanations 为 {key, label, isCorrect, explanation} 数组。";
+    const response = await fetch(`${getAIBaseURL()}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: getOpenAIModel(),
-        input: [
+        model: getAIModel(),
+        messages: [
           {
             role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: "你是人工智能训练师考试辅导老师。必须用中文解释。以题库给定答案为准。输出必须是严格 JSON，不要 Markdown。解释对象是零基础学习者：每个专业名词都要解释，每个选项都要说明为什么选或不选，特别是“不属于/不包含/错误”类题要按排除题逻辑说明。若题库答案可能有争议，在 riskNote 里提醒，但仍先解释题库答案为什么成立。",
-              },
-            ],
+            content: systemPrompt,
           },
           {
             role: "user",
-            content: [{ type: "input_text", text: JSON.stringify(payload) }],
+            content: JSON.stringify(payload),
           },
         ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "quiz_explanation",
-            strict: true,
-            schema: aiExplanationSchema(),
-          },
-        },
         temperature: 0.2,
-        max_output_tokens: 2200,
+        max_tokens: 2200,
       }),
     });
 
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error?.message || `OpenAI API 请求失败：${response.status}`);
+      throw new Error(data.error?.message || data.message || `AI API 请求失败：${response.status}`);
     }
 
     const outputText = extractOutputText(data);
-    const explanation = JSON.parse(outputText);
+    const explanation = parseAIJSON(outputText);
     aiExplanations[storageKey] = explanation;
     saveAIExplanations();
     renderAIExplanation(item);
   } catch (error) {
     el.aiStatus.textContent = `生成失败：${error.message}`;
-    el.aiResult.innerHTML = `<div class="empty">如果是模型不可用，请在 openai-local-config.js 里修改 window.OPENAI_MODEL；如果是网络或 Key 问题，请检查本地网络和 API Key。</div>`;
+    el.aiResult.innerHTML = `<div class="empty">如果是模型不可用，请在 ai-local-config.js 里修改 window.AI_MODEL；如果是网络、CORS 或 Key 问题，请检查百度 CodePlan API Key、Base URL 和浏览器控制台。</div>`;
   } finally {
     el.aiExplainBtn.disabled = false;
     el.refreshAiBtn.disabled = false;
@@ -786,6 +803,7 @@ el.nextBtn.addEventListener("click", () => moveQuestion(1));
 el.aiExplainBtn.addEventListener("click", () => generateAIExplanation());
 el.refreshAiBtn.addEventListener("click", () => generateAIExplanation({ force: true }));
 el.clearAiKeyBtn.addEventListener("click", () => {
+  localStorage.removeItem("aiTrainerAIKey");
   localStorage.removeItem("aiTrainerOpenAIKey");
   el.aiStatus.textContent = "已清除浏览器本地保存的 API Key。下次生成时会重新询问。";
 });
