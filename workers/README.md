@@ -3,6 +3,24 @@
 浏览器直接调用 `https://qianfan.baidubce.com/v2/coding` 很可能被 CORS 拦截，表现为页面里 `Failed to fetch`。  
 部署这个 Worker 后，前端调用 Worker，Worker 再调用百度 CodePlan。
 
+如果只是本地使用，不需要部署 Worker，直接运行项目根目录的本地代理：
+
+```powershell
+node local-codeplan-proxy.js
+```
+
+然后访问：
+
+```text
+http://127.0.0.1:8787/
+```
+
+并在 `ai-local-config.js` 里配置：
+
+```js
+window.AI_PROXY_URL = "http://127.0.0.1:8787/api/codeplan";
+```
+
 ## 环境变量
 
 在 Cloudflare Worker 里配置：

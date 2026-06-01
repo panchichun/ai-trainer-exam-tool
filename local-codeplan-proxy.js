@@ -1,0 +1,163 @@
+const http = require("http");
+const https = require("https");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = __dirname;
+const HOST = "127.0.0.1";
+const PORT = Number(process.env.PORT || 8787);
+const DEFAULT_BASE_URL = "https://qianfan.baidubce.com/v2/coding";
+const DEFAULT_MODEL = "qianfan-code-latest";
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+};
+
+function readLocalConfigValue(name) {
+  const configPath = path.join(ROOT, "ai-local-config.js");
+  if (!fs.existsSync(configPath)) return "";
+  const content = fs.readFileSync(configPath, "utf8");
+  const pattern = new RegExp(`window\\.${name}\\s*=\\s*["']([^"']+)["']`);
+  const match = content.match(pattern);
+  return match ? match[1].trim() : "";
+}
+
+function getConfig() {
+  return {
+    apiKey: process.env.BAIDU_CODEPLAN_API_KEY || readLocalConfigValue("AI_API_KEY"),
+    baseURL: (process.env.BAIDU_CODEPLAN_BASE_URL || readLocalConfigValue("AI_BASE_URL") || DEFAULT_BASE_URL).replace(/\/+$/, ""),
+    model: process.env.BAIDU_CODEPLAN_MODEL || readLocalConfigValue("AI_MODEL") || DEFAULT_MODEL,
+  };
+}
+
+function sendJSON(res, status, body) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+      if (raw.length > 2 * 1024 * 1024) {
+        reject(new Error("Request body too large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => resolve(raw));
+    req.on("error", reject);
+  });
+}
+
+async function handleProxy(req, res) {
+  const config = getConfig();
+  if (!config.apiKey || /PASTE_YOUR/i.test(config.apiKey)) {
+    sendJSON(res, 500, { error: "Missing BAIDU_CODEPLAN_API_KEY or window.AI_API_KEY in ai-local-config.js" });
+    return;
+  }
+
+  let body;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch (error) {
+    sendJSON(res, 400, { error: `Invalid JSON: ${error.message}` });
+    return;
+  }
+
+  body.model = body.model || config.model;
+  const upstreamURL = new URL(`${config.baseURL}/chat/completions`);
+  const upstreamBody = JSON.stringify(body);
+
+  const upstreamReq = https.request(
+    upstreamURL,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Length": Buffer.byteLength(upstreamBody),
+      },
+    },
+    (upstreamRes) => {
+      let raw = "";
+      upstreamRes.on("data", (chunk) => {
+        raw += chunk;
+      });
+      upstreamRes.on("end", () => {
+        res.writeHead(upstreamRes.statusCode || 502, {
+          "Content-Type": upstreamRes.headers["content-type"] || "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        });
+        res.end(raw);
+      });
+    }
+  );
+
+  upstreamReq.on("error", (error) => {
+    sendJSON(res, 502, { error: `CodePlan request failed: ${error.message}` });
+  });
+  upstreamReq.write(upstreamBody);
+  upstreamReq.end();
+}
+
+function safeFilePath(urlPath) {
+  const cleanPath = decodeURIComponent(urlPath.split("?")[0]);
+  const requestedPath = cleanPath === "/" ? "/index.html" : cleanPath;
+  const fullPath = path.normalize(path.join(ROOT, requestedPath));
+  return fullPath.startsWith(ROOT) ? fullPath : "";
+}
+
+function handleStatic(req, res) {
+  const filePath = safeFilePath(req.url);
+  if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Not found");
+    return;
+  }
+
+  const ext = path.extname(filePath);
+  res.writeHead(200, {
+    "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+    "Cache-Control": "no-store",
+  });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+const server = http.createServer((req, res) => {
+  if (req.method === "OPTIONS") {
+    sendJSON(res, 204, {});
+    return;
+  }
+
+  const pathname = new URL(req.url, `http://${HOST}:${PORT}`).pathname;
+  if (pathname === "/api/codeplan" && req.method === "POST") {
+    handleProxy(req, res);
+    return;
+  }
+
+  if (req.method === "GET") {
+    handleStatic(req, res);
+    return;
+  }
+
+  sendJSON(res, 405, { error: "Method not allowed" });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`AI trainer local server: http://${HOST}:${PORT}/`);
+  console.log(`CodePlan proxy endpoint: http://${HOST}:${PORT}/api/codeplan`);
+});
