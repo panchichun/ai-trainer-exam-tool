@@ -209,7 +209,8 @@ button {
 .question-card,
 .learn-panel,
 .explain-card,
-.note-card {
+.note-card,
+.terms-card {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
@@ -364,13 +365,15 @@ button {
 
 .learn-panel,
 .explain-card,
-.note-card {
+.note-card,
+.terms-card {
   padding: 18px;
 }
 
 .learn-panel h4,
 .explain-card h4,
-.note-card h4 {
+.note-card h4,
+.terms-card h4 {
   margin: 0 0 10px;
   font-size: 16px;
 }
@@ -380,6 +383,34 @@ button {
   margin: 0;
   color: #344158;
   line-height: 1.75;
+}
+
+.terms-card {
+  margin-bottom: 16px;
+}
+
+.terms-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.term-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 13px;
+  background: #fbfcff;
+  line-height: 1.65;
+}
+
+.term-item strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+
+.term-item span {
+  color: #344158;
 }
 
 .explain-card {
@@ -445,6 +476,10 @@ button {
   }
 
   .learning-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .terms-list {
     grid-template-columns: 1fr;
   }
 

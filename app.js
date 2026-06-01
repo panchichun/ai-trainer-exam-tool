@@ -156,6 +156,8 @@ const el = {
   exampleText: document.querySelector("#exampleText"),
   answerLine: document.querySelector("#answerLine"),
   optionExplainList: document.querySelector("#optionExplainList"),
+  termsPanel: document.querySelector("#termsPanel"),
+  termsList: document.querySelector("#termsList"),
   notePanel: document.querySelector("#notePanel"),
   noteText: document.querySelector("#noteText"),
   prevBtn: document.querySelector("#prevBtn"),
@@ -338,6 +340,8 @@ function renderEmpty() {
   el.exampleText.textContent = "例如搜索“CNN”可以找到图像和卷积神经网络相关题。";
   el.answerLine.classList.add("hidden");
   el.optionExplainList.innerHTML = `<div class="empty">暂无选项解释。</div>`;
+  el.termsPanel.classList.add("hidden");
+  el.termsList.innerHTML = "";
   el.notePanel.classList.add("hidden");
 }
 
@@ -389,6 +393,19 @@ function renderQuestion() {
   el.meaningText.textContent = refined?.meaning || `${getQuestionIntent(item.question)} 关键词是“${concept.term}”。${concept.meaning}`;
   el.clueText.textContent = refined?.clue || concept.clue;
   el.exampleText.textContent = refined?.example || concept.example;
+
+  if (Array.isArray(refined?.terms) && refined.terms.length) {
+    el.termsList.innerHTML = refined.terms.map((term) => `
+      <div class="term-item">
+        <strong>${term.name}</strong>
+        <span>${term.text}</span>
+      </div>
+    `).join("");
+    el.termsPanel.classList.remove("hidden");
+  } else {
+    el.termsPanel.classList.add("hidden");
+    el.termsList.innerHTML = "";
+  }
 
   const answerPrefix = answered
     ? (isCorrectAnswer ? "回答正确" : `回答错误，你选了 ${selectedAnswer}`)
