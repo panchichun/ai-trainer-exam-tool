@@ -141,7 +141,9 @@ let currentIndex = 0;
 let showAnswer = false;
 let marks = JSON.parse(localStorage.getItem("aiTrainerQuestionMarks") || "{}");
 let answers = JSON.parse(localStorage.getItem("aiTrainerQuestionAnswers") || "{}");
-let aiExplanations = JSON.parse(localStorage.getItem("aiTrainerAIExplanationsV1") || "{}");
+let aiExplanations = {};
+let aiExplanationFilePath = "";
+let aiExplanationFileReady = false;
 
 const el = {
   searchInput: document.querySelector("#searchInput"),
@@ -468,6 +470,10 @@ function getAIStorageKey(item) {
   return `q_${item.id}`;
 }
 
+function getAIExplanationsEndpoint() {
+  return window.AI_EXPLANATIONS_ENDPOINT || "/api/ai-explanations";
+}
+
 function getAIProvider() {
   return window.AI_PROVIDER || localStorage.getItem("aiTrainerAIProvider") || "baidu-codeplan";
 }
@@ -508,8 +514,39 @@ function getAIKey() {
   return key.trim();
 }
 
-function saveAIExplanations() {
-  localStorage.setItem("aiTrainerAIExplanationsV1", JSON.stringify(aiExplanations));
+async function loadAIExplanations() {
+  try {
+    const response = await fetch(getAIExplanationsEndpoint(), {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`读取失败：${response.status}`);
+    const data = await response.json();
+    aiExplanations = data.explanations && typeof data.explanations === "object" ? data.explanations : {};
+    aiExplanationFilePath = data.file || "";
+    aiExplanationFileReady = true;
+  } catch (error) {
+    aiExplanations = {};
+    aiExplanationFilePath = "";
+    aiExplanationFileReady = false;
+    console.warn("AI explanation file storage is unavailable.", error);
+  }
+}
+
+async function saveAIExplanations() {
+  const response = await fetch(getAIExplanationsEndpoint(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ explanations: aiExplanations }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || `保存本地 AI 解析文件失败：${response.status}`);
+  }
+  aiExplanationFilePath = data.file || aiExplanationFilePath;
+  aiExplanationFileReady = true;
 }
 
 function renderAIExplanation(item) {
@@ -522,7 +559,9 @@ function renderAIExplanation(item) {
   }
 
   el.aiPanel.classList.remove("hidden");
-  el.aiStatus.textContent = "已缓存。本题不会重复调用 API，除非点击“重新生成”。";
+  el.aiStatus.textContent = aiExplanationFileReady
+    ? `已保存到本地文件。本题不会重复调用 API，除非点击“重新生成”。${aiExplanationFilePath ? ` 文件：${aiExplanationFilePath}` : ""}`
+    : "当前没有连接到本地文件存储。请用 node local-codeplan-proxy.js 启动后再访问。";
   el.aiResult.innerHTML = `
     <div class="ai-section">
       <h5>这题是什么意思</h5>
@@ -658,9 +697,20 @@ async function generateAIExplanation({ force = false } = {}) {
   const item = list[currentIndex];
   if (!item) return;
 
+  if (!aiExplanationFileReady) {
+    await loadAIExplanations();
+  }
+
   const storageKey = getAIStorageKey(item);
   if (!force && aiExplanations[storageKey]) {
     renderAIExplanation(item);
+    return;
+  }
+
+  if (!aiExplanationFileReady) {
+    el.aiPanel.classList.remove("hidden");
+    el.aiStatus.textContent = "无法连接本地 AI 解析文件。请先运行 node local-codeplan-proxy.js，再访问 http://127.0.0.1:8787/。";
+    el.aiResult.innerHTML = "";
     return;
   }
 
@@ -709,7 +759,7 @@ async function generateAIExplanation({ force = false } = {}) {
     const outputText = extractOutputText(data);
     const explanation = parseAIJSON(outputText);
     aiExplanations[storageKey] = explanation;
-    saveAIExplanations();
+    await saveAIExplanations();
     renderAIExplanation(item);
   } catch (error) {
     el.aiStatus.textContent = `生成失败：${error.message}`;
@@ -836,4 +886,10 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-renderQuestion();
+async function initApp() {
+  localStorage.removeItem("aiTrainerAIExplanationsV1");
+  await loadAIExplanations();
+  renderQuestion();
+}
+
+initApp();

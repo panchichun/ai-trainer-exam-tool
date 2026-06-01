@@ -8,6 +8,7 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 8787);
 const DEFAULT_BASE_URL = "https://qianfan.baidubce.com/v2/coding";
 const DEFAULT_MODEL = "qianfan-code-latest";
+const AI_EXPLANATIONS_FILE = path.join(ROOT, "ai-explanations.local.json");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -114,6 +115,57 @@ async function handleProxy(req, res) {
   upstreamReq.end();
 }
 
+function readAIExplanationsFile() {
+  if (!fs.existsSync(AI_EXPLANATIONS_FILE)) return {};
+  const content = fs.readFileSync(AI_EXPLANATIONS_FILE, "utf8").trim();
+  if (!content) return {};
+  const parsed = JSON.parse(content);
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+}
+
+function writeAIExplanationsFile(explanations) {
+  const tempPath = `${AI_EXPLANATIONS_FILE}.tmp`;
+  fs.writeFileSync(tempPath, `${JSON.stringify(explanations, null, 2)}\n`, "utf8");
+  fs.renameSync(tempPath, AI_EXPLANATIONS_FILE);
+}
+
+async function handleAIExplanations(req, res) {
+  if (req.method === "GET") {
+    try {
+      sendJSON(res, 200, {
+        ok: true,
+        file: AI_EXPLANATIONS_FILE,
+        explanations: readAIExplanationsFile(),
+      });
+    } catch (error) {
+      sendJSON(res, 500, { error: `Failed to read AI explanations file: ${error.message}` });
+    }
+    return;
+  }
+
+  if (req.method === "POST") {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const explanations = body.explanations;
+      if (!explanations || typeof explanations !== "object" || Array.isArray(explanations)) {
+        sendJSON(res, 400, { error: "Expected JSON body: { explanations: {...} }" });
+        return;
+      }
+      writeAIExplanationsFile(explanations);
+      sendJSON(res, 200, {
+        ok: true,
+        file: AI_EXPLANATIONS_FILE,
+        count: Object.keys(explanations).length,
+      });
+    } catch (error) {
+      sendJSON(res, 500, { error: `Failed to write AI explanations file: ${error.message}` });
+    }
+    return;
+  }
+
+  sendJSON(res, 405, { error: "Method not allowed" });
+}
+
 function safeFilePath(urlPath) {
   const cleanPath = decodeURIComponent(urlPath.split("?")[0]);
   const requestedPath = cleanPath === "/" ? "/index.html" : cleanPath;
@@ -149,6 +201,11 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === "/api/ai-explanations") {
+    handleAIExplanations(req, res);
+    return;
+  }
+
   if (req.method === "GET") {
     handleStatic(req, res);
     return;
@@ -160,4 +217,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`AI trainer local server: http://${HOST}:${PORT}/`);
   console.log(`CodePlan proxy endpoint: http://${HOST}:${PORT}/api/codeplan`);
+  console.log(`AI explanations file: ${AI_EXPLANATIONS_FILE}`);
 });

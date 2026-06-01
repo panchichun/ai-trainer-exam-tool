@@ -21,6 +21,14 @@ http://127.0.0.1:8787/
 window.AI_PROXY_URL = "http://127.0.0.1:8787/api/codeplan";
 ```
 
+AI 深度解析会保存到项目根目录的本地文件：
+
+```text
+ai-explanations.local.json
+```
+
+这个文件已经加入 `.gitignore`，不会提交到仓库。
+
 ## 环境变量
 
 在 Cloudflare Worker 里配置：
