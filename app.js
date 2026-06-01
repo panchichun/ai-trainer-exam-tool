@@ -692,6 +692,27 @@ function parseAIJSON(text) {
   return JSON.parse(jsonText);
 }
 
+async function readJSONResponse(response) {
+  const text = await response.text();
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    return {
+      rawText: text,
+      parseError: error.message,
+    };
+  }
+}
+
+function getAPIErrorMessage(data, fallback) {
+  if (typeof data.error === "string") return data.error;
+  if (data.error?.message) return data.error.message;
+  if (data.message) return data.message;
+  if (data.rawText) return data.rawText.slice(0, 300);
+  return fallback;
+}
+
 async function generateAIExplanation({ force = false } = {}) {
   const list = filteredQuestions();
   const item = list[currentIndex];
@@ -748,15 +769,18 @@ async function generateAIExplanation({ force = false } = {}) {
         "Content-Type": "application/json",
         ...(proxyURL ? {} : { Authorization: `Bearer ${apiKey}` }),
       },
-      body: JSON.stringify(proxyURL ? { provider: getAIProvider(), baseURL: getAIBaseURL(), ...requestBody } : requestBody),
+      body: JSON.stringify(requestBody),
     });
 
-    const data = await response.json();
+    const data = await readJSONResponse(response);
     if (!response.ok) {
-      throw new Error(data.error?.message || data.message || `AI API 请求失败：${response.status}`);
+      throw new Error(getAPIErrorMessage(data, `AI API 请求失败：${response.status}`));
     }
 
     const outputText = extractOutputText(data);
+    if (!outputText) {
+      throw new Error("AI 返回内容为空，请稍后重试。");
+    }
     const explanation = parseAIJSON(outputText);
     aiExplanations[storageKey] = explanation;
     await saveAIExplanations();

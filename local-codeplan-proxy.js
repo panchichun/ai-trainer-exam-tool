@@ -9,6 +9,8 @@ const PORT = Number(process.env.PORT || 8787);
 const DEFAULT_BASE_URL = "https://qianfan.baidubce.com/v2/coding";
 const DEFAULT_MODEL = "qianfan-code-latest";
 const AI_EXPLANATIONS_FILE = path.join(ROOT, "ai-explanations.local.json");
+const UPSTREAM_TIMEOUT_MS = 120000;
+const MAX_UPSTREAM_ATTEMPTS = 2;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -35,6 +37,26 @@ function getConfig() {
     baseURL: (process.env.BAIDU_CODEPLAN_BASE_URL || readLocalConfigValue("AI_BASE_URL") || DEFAULT_BASE_URL).replace(/\/+$/, ""),
     model: process.env.BAIDU_CODEPLAN_MODEL || readLocalConfigValue("AI_MODEL") || DEFAULT_MODEL,
   };
+}
+
+function redactSecret(value) {
+  if (!value) return "";
+  if (value.length <= 10) return "***";
+  return `${value.slice(0, 6)}...${value.slice(-4)}`;
+}
+
+function buildCodePlanPayload(body, config) {
+  const payload = {
+    model: body.model || config.model,
+    messages: Array.isArray(body.messages) ? body.messages : [],
+  };
+
+  if (typeof body.temperature === "number") payload.temperature = body.temperature;
+  if (typeof body.max_tokens === "number") payload.max_tokens = body.max_tokens;
+  if (typeof body.top_p === "number") payload.top_p = body.top_p;
+  if (Array.isArray(body.stop) || typeof body.stop === "string") payload.stop = body.stop;
+
+  return payload;
 }
 
 function sendJSON(res, status, body) {
@@ -77,42 +99,88 @@ async function handleProxy(req, res) {
     return;
   }
 
-  body.model = body.model || config.model;
-  const upstreamURL = new URL(`${config.baseURL}/chat/completions`);
-  const upstreamBody = JSON.stringify(body);
+  if (!Array.isArray(body.messages) || !body.messages.length) {
+    sendJSON(res, 400, { error: "Missing messages for CodePlan request" });
+    return;
+  }
 
-  const upstreamReq = https.request(
-    upstreamURL,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${config.apiKey}`,
-        "Content-Length": Buffer.byteLength(upstreamBody),
-      },
-    },
-    (upstreamRes) => {
-      let raw = "";
-      upstreamRes.on("data", (chunk) => {
-        raw += chunk;
-      });
-      upstreamRes.on("end", () => {
-        res.writeHead(upstreamRes.statusCode || 502, {
-          "Content-Type": upstreamRes.headers["content-type"] || "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, Authorization",
-        });
-        res.end(raw);
-      });
-    }
-  );
-
-  upstreamReq.on("error", (error) => {
+  const payload = buildCodePlanPayload(body, config);
+  try {
+    const result = await requestCodePlan(config, payload);
+    res.writeHead(result.statusCode, {
+      "Content-Type": result.contentType,
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    });
+    res.end(result.raw);
+  } catch (error) {
+    console.error("[codeplan] request failed", {
+      message: error.message,
+      model: payload.model,
+      baseURL: config.baseURL,
+      key: redactSecret(config.apiKey),
+    });
     sendJSON(res, 502, { error: `CodePlan request failed: ${error.message}` });
+  }
+}
+
+function requestCodePlan(config, payload, attempt = 1) {
+  return new Promise((resolve, reject) => {
+    const upstreamURL = new URL(`${config.baseURL}/chat/completions`);
+    const upstreamBody = JSON.stringify(payload);
+    const upstreamReq = https.request(
+      upstreamURL,
+      {
+        method: "POST",
+        agent: false,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${config.apiKey}`,
+          "Content-Length": Buffer.byteLength(upstreamBody),
+          Connection: "close",
+        },
+      },
+      (upstreamRes) => {
+        let raw = "";
+        upstreamRes.setEncoding("utf8");
+        upstreamRes.on("data", (chunk) => {
+          raw += chunk;
+        });
+        upstreamRes.on("end", () => {
+          const statusCode = upstreamRes.statusCode || 502;
+          const retryable = statusCode === 408 || statusCode === 429 || statusCode >= 500;
+          if (retryable && attempt < MAX_UPSTREAM_ATTEMPTS) {
+            setTimeout(() => {
+              requestCodePlan(config, payload, attempt + 1).then(resolve, reject);
+            }, 1200);
+            return;
+          }
+          resolve({
+            statusCode,
+            contentType: upstreamRes.headers["content-type"] || "application/json; charset=utf-8",
+            raw,
+          });
+        });
+      }
+    );
+
+    upstreamReq.setTimeout(UPSTREAM_TIMEOUT_MS, () => {
+      upstreamReq.destroy(new Error(`upstream timeout after ${UPSTREAM_TIMEOUT_MS / 1000}s`));
+    });
+
+    upstreamReq.on("error", (error) => {
+      if (attempt < MAX_UPSTREAM_ATTEMPTS) {
+        setTimeout(() => {
+          requestCodePlan(config, payload, attempt + 1).then(resolve, reject);
+        }, 1200);
+        return;
+      }
+      reject(error);
+    });
+    upstreamReq.write(upstreamBody);
+    upstreamReq.end();
   });
-  upstreamReq.write(upstreamBody);
-  upstreamReq.end();
 }
 
 function readAIExplanationsFile() {
