@@ -1,4 +1,4 @@
-const CACHE_NAME = "ai-trainer-exam-tool-v10";
+const CACHE_NAME = "ai-trainer-exam-tool-v11";
 const ASSETS = [
   "./",
   "./index.html",

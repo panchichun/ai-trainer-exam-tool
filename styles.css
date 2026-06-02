@@ -40,10 +40,6 @@ button {
 }
 
 .menu-toggle {
-  position: fixed;
-  left: 14px;
-  top: 14px;
-  z-index: 30;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -53,7 +49,6 @@ button {
   padding: 9px 13px;
   color: #fff;
   background: #202c46;
-  box-shadow: var(--shadow);
 }
 
 .sidebar-backdrop {
@@ -203,7 +198,7 @@ button {
 .main {
   width: min(1120px, 100%);
   margin: 0 auto;
-  padding: 28px 28px 28px 74px;
+  padding: 28px;
 }
 
 .toolbar {
@@ -644,7 +639,7 @@ button {
   }
 
   .main {
-    padding: 72px 14px 18px;
+    padding: 18px 14px;
   }
 
   .learning-grid {
