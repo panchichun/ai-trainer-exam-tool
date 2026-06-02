@@ -15,10 +15,16 @@ node local-codeplan-proxy.js
 http://127.0.0.1:8787/
 ```
 
+手机和电脑在同一个 Wi-Fi 时，可以访问电脑的局域网 IP，例如：
+
+```text
+http://192.168.1.102:8787/
+```
+
 并在 `ai-local-config.js` 里配置：
 
 ```js
-window.AI_PROXY_URL = "http://127.0.0.1:8787/api/codeplan";
+window.AI_PROXY_URL = "/api/codeplan";
 ```
 
 AI 深度解析会保存到项目根目录的本地文件：

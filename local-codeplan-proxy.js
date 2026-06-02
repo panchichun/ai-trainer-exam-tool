@@ -2,9 +2,10 @@ const http = require("http");
 const https = require("https");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 
 const ROOT = __dirname;
-const HOST = "127.0.0.1";
+const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT || 8787);
 const DEFAULT_BASE_URL = "https://qianfan.baidubce.com/v2/coding";
 const DEFAULT_MODEL = "qianfan-code-latest";
@@ -282,8 +283,23 @@ const server = http.createServer((req, res) => {
   sendJSON(res, 405, { error: "Method not allowed" });
 });
 
+function getLocalURLs() {
+  const urls = [`http://127.0.0.1:${PORT}/`];
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const address of addresses || []) {
+      if (address.family === "IPv4" && !address.internal) {
+        urls.push(`http://${address.address}:${PORT}/`);
+      }
+    }
+  }
+  return [...new Set(urls)];
+}
+
 server.listen(PORT, HOST, () => {
-  console.log(`AI trainer local server: http://${HOST}:${PORT}/`);
-  console.log(`CodePlan proxy endpoint: http://${HOST}:${PORT}/api/codeplan`);
+  console.log("AI trainer local server:");
+  for (const url of getLocalURLs()) {
+    console.log(`  ${url}`);
+  }
+  console.log("CodePlan proxy endpoint: /api/codeplan");
   console.log(`AI explanations file: ${AI_EXPLANATIONS_FILE}`);
 });

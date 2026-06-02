@@ -158,7 +158,6 @@ const el = {
   clueText: document.querySelector("#clueText"),
   exampleText: document.querySelector("#exampleText"),
   answerLine: document.querySelector("#answerLine"),
-  optionExplainList: document.querySelector("#optionExplainList"),
   termsPanel: document.querySelector("#termsPanel"),
   termsList: document.querySelector("#termsList"),
   notePanel: document.querySelector("#notePanel"),
@@ -172,6 +171,12 @@ const el = {
   prevBtn: document.querySelector("#prevBtn"),
   nextBtn: document.querySelector("#nextBtn"),
   toggleAnswerBtn: document.querySelector("#toggleAnswerBtn"),
+  jumpForm: document.querySelector("#jumpForm"),
+  jumpInput: document.querySelector("#jumpInput"),
+  menuToggleBtn: document.querySelector("#menuToggleBtn"),
+  sidebar: document.querySelector("#sidebar"),
+  sidebarCloseBtn: document.querySelector("#sidebarCloseBtn"),
+  sidebarBackdrop: document.querySelector("#sidebarBackdrop"),
 };
 
 function normalize(text) {
@@ -348,7 +353,8 @@ function renderEmpty() {
   el.clueText.textContent = "如果你标记了错题或模糊题，也可以切回“全部”查看。";
   el.exampleText.textContent = "例如搜索“CNN”可以找到图像和卷积神经网络相关题。";
   el.answerLine.classList.add("hidden");
-  el.optionExplainList.innerHTML = `<div class="empty">暂无选项解释。</div>`;
+  el.jumpInput.value = "";
+  el.jumpInput.max = "";
   el.termsPanel.classList.add("hidden");
   el.termsList.innerHTML = "";
   el.notePanel.classList.add("hidden");
@@ -382,6 +388,8 @@ function renderQuestion() {
   const answerOption = item.options.find((opt) => opt.key === item.answer);
 
   el.questionIndex.textContent = `第 ${currentIndex + 1} / ${list.length} 题`;
+  el.jumpInput.max = String(list.length);
+  el.jumpInput.placeholder = `1-${list.length}`;
   el.categoryPill.textContent = refined?.category || cat.name;
   el.conceptPill.textContent = refined?.concept || (concepts.length ? concepts.map((c) => c.term).join(" / ") : "通用概念");
   el.questionText.textContent = normalize(item.question);
@@ -426,18 +434,6 @@ function renderQuestion() {
   el.answerLine.classList.toggle("hidden", !(answered || showAnswer));
   el.answerLine.classList.toggle("wrong", answered && !isCorrectAnswer);
   el.toggleAnswerBtn.textContent = showAnswer || answered ? "隐藏解析" : "查看解析";
-
-  el.optionExplainList.innerHTML = item.options.map((opt) => {
-    const isCorrect = opt.key === item.answer;
-    const isSelected = opt.key === selectedAnswer;
-    const shouldExplain = showAnswer || answered;
-    return `
-      <div class="explain-item ${shouldExplain && isCorrect ? "is-correct" : ""} ${shouldExplain && isSelected && !isCorrect ? "is-wrong" : ""}">
-        <strong>${opt.key}. ${normalize(opt.value)}</strong><br>
-        ${shouldExplain ? explainOption(item, opt, concept) : "先点击上方选项作答，或点击“查看解析”直接学习。"}
-      </div>
-    `;
-  }).join("");
 
   const originalNote = normalize(refined?.note || item.analysis || item.note);
   if (originalNote) {
@@ -823,6 +819,29 @@ function moveQuestion(step) {
   renderQuestion();
 }
 
+function jumpToQuestion() {
+  const list = filteredQuestions();
+  if (!list.length) return;
+  const target = Number.parseInt(el.jumpInput.value, 10);
+  if (!Number.isFinite(target)) return;
+  currentIndex = Math.min(Math.max(target, 1), list.length) - 1;
+  showAnswer = false;
+  el.jumpInput.value = "";
+  renderQuestion();
+}
+
+function openSidebar() {
+  el.sidebar.classList.add("open");
+  el.sidebarBackdrop.classList.remove("hidden");
+  el.menuToggleBtn.setAttribute("aria-expanded", "true");
+}
+
+function closeSidebar() {
+  el.sidebar.classList.remove("open");
+  el.sidebarBackdrop.classList.add("hidden");
+  el.menuToggleBtn.setAttribute("aria-expanded", "false");
+}
+
 el.searchInput.addEventListener("input", (event) => {
   searchText = event.target.value.trim();
   currentIndex = 0;
@@ -837,6 +856,7 @@ el.categoryList.addEventListener("click", (event) => {
   currentIndex = 0;
   showAnswer = false;
   renderQuestion();
+  closeSidebar();
 });
 
 document.querySelectorAll("[data-state-filter]").forEach((button) => {
@@ -847,6 +867,7 @@ document.querySelectorAll("[data-state-filter]").forEach((button) => {
     currentIndex = 0;
     showAnswer = false;
     renderQuestion();
+    closeSidebar();
   });
 });
 
@@ -886,6 +907,13 @@ el.optionList.addEventListener("click", (event) => {
 
 el.prevBtn.addEventListener("click", () => moveQuestion(-1));
 el.nextBtn.addEventListener("click", () => moveQuestion(1));
+el.jumpForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  jumpToQuestion();
+});
+el.menuToggleBtn.addEventListener("click", openSidebar);
+el.sidebarCloseBtn.addEventListener("click", closeSidebar);
+el.sidebarBackdrop.addEventListener("click", closeSidebar);
 el.aiExplainBtn.addEventListener("click", () => generateAIExplanation());
 el.refreshAiBtn.addEventListener("click", () => generateAIExplanation({ force: true }));
 el.clearAiKeyBtn.addEventListener("click", () => {

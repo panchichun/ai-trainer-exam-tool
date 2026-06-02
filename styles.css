@@ -35,6 +35,18 @@ button {
   cursor: pointer;
 }
 
+.menu-toggle,
+.sidebar-close {
+  display: none;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(29, 36, 51, 0.38);
+}
+
 .app-shell {
   display: grid;
   grid-template-columns: 330px minmax(0, 1fr);
@@ -190,10 +202,36 @@ button {
   gap: 8px;
 }
 
+.jump-form {
+  display: grid;
+  grid-template-columns: auto 84px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.jump-form label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.jump-form input {
+  width: 84px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 9px;
+  outline: none;
+}
+
+.jump-form input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+
 .icon-btn,
 .primary-btn,
 .ai-btn,
-.mark-actions button {
+.mark-actions button,
+.jump-form button {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -547,9 +585,54 @@ button {
     grid-template-columns: 1fr;
   }
 
+  .menu-toggle {
+    position: fixed;
+    left: 14px;
+    top: 14px;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 13px;
+    color: #fff;
+    background: #202c46;
+    box-shadow: var(--shadow);
+  }
+
+  .sidebar-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-bottom: 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--ink);
+    background: #fff;
+  }
+
   .sidebar {
-    position: static;
-    height: auto;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 40;
+    width: min(86vw, 330px);
+    height: 100vh;
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+    box-shadow: 16px 0 36px rgba(33, 47, 77, 0.18);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .main {
+    padding: 72px 14px 18px;
   }
 
   .learning-grid {
@@ -565,6 +648,38 @@ button {
   .section-head {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .actions,
+  .mark-actions {
+    width: 100%;
+  }
+
+  .actions > button,
+  .mark-actions > button,
+  .jump-form {
+    flex: 1 1 140px;
+  }
+
+  .jump-form {
+    grid-template-columns: auto minmax(74px, 1fr) auto;
+  }
+
+  .question-card,
+  .learn-panel,
+  .explain-card,
+  .note-card,
+  .terms-card,
+  .ai-card {
+    box-shadow: none;
+  }
+
+  .question-card {
+    padding: 18px;
+  }
+
+  .question-card h3 {
+    font-size: 21px;
   }
 
   .option {
