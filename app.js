@@ -174,6 +174,7 @@ const el = {
   jumpForm: document.querySelector("#jumpForm"),
   jumpInput: document.querySelector("#jumpInput"),
   menuToggleBtn: document.querySelector("#menuToggleBtn"),
+  appShell: document.querySelector(".app-shell"),
   sidebar: document.querySelector("#sidebar"),
   sidebarCloseBtn: document.querySelector("#sidebarCloseBtn"),
   sidebarBackdrop: document.querySelector("#sidebarBackdrop"),
@@ -830,16 +831,38 @@ function jumpToQuestion() {
   renderQuestion();
 }
 
+function isMobileLayout() {
+  return window.matchMedia("(max-width: 920px)").matches;
+}
+
+function updateMenuButton(isOpen) {
+  el.menuToggleBtn.textContent = isOpen ? "隐藏菜单" : "菜单";
+  el.menuToggleBtn.setAttribute("aria-expanded", String(isOpen));
+}
+
 function openSidebar() {
+  el.appShell.classList.remove("sidebar-collapsed");
   el.sidebar.classList.add("open");
-  el.sidebarBackdrop.classList.remove("hidden");
-  el.menuToggleBtn.setAttribute("aria-expanded", "true");
+  el.sidebarBackdrop.classList.toggle("hidden", !isMobileLayout());
+  updateMenuButton(true);
 }
 
 function closeSidebar() {
+  el.appShell.classList.add("sidebar-collapsed");
   el.sidebar.classList.remove("open");
   el.sidebarBackdrop.classList.add("hidden");
-  el.menuToggleBtn.setAttribute("aria-expanded", "false");
+  updateMenuButton(false);
+}
+
+function toggleSidebar() {
+  const isOpen = isMobileLayout()
+    ? el.sidebar.classList.contains("open")
+    : !el.appShell.classList.contains("sidebar-collapsed");
+  if (isOpen) {
+    closeSidebar();
+  } else {
+    openSidebar();
+  }
 }
 
 el.searchInput.addEventListener("input", (event) => {
@@ -911,9 +934,16 @@ el.jumpForm.addEventListener("submit", (event) => {
   event.preventDefault();
   jumpToQuestion();
 });
-el.menuToggleBtn.addEventListener("click", openSidebar);
+el.menuToggleBtn.addEventListener("click", toggleSidebar);
 el.sidebarCloseBtn.addEventListener("click", closeSidebar);
 el.sidebarBackdrop.addEventListener("click", closeSidebar);
+window.addEventListener("resize", () => {
+  const isOpen = isMobileLayout()
+    ? el.sidebar.classList.contains("open")
+    : !el.appShell.classList.contains("sidebar-collapsed");
+  el.sidebarBackdrop.classList.toggle("hidden", !(isOpen && isMobileLayout()));
+  updateMenuButton(isOpen);
+});
 el.aiExplainBtn.addEventListener("click", () => generateAIExplanation());
 el.refreshAiBtn.addEventListener("click", () => generateAIExplanation({ force: true }));
 el.clearAiKeyBtn.addEventListener("click", () => {
